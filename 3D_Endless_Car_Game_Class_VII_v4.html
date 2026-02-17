@@ -1,0 +1,211 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>3D Endless Car Game - Auto Start</title>
+<style>
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+    background: #111;
+    color: white;
+}
+#gameCanvas {
+    display: block;
+    background: linear-gradient(#444, #222);
+}
+#scoreBoard {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    font-size: 22px;
+}
+#quizBox, #gameOverBox {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #222;
+    padding: 20px;
+    border-radius: 10px;
+    display: none;
+    width: 320px;
+    text-align: center;
+}
+button {
+    margin-top: 10px;
+    width: 100%;
+    padding: 8px;
+    cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<div id="scoreBoard">Score: 0</div>
+
+<div id="quizBox">
+    <div id="question"></div>
+    <div id="options"></div>
+</div>
+
+<div id="gameOverBox">
+    <h2>Game Over</h2>
+    <p id="finalScore"></p>
+    <button onclick="restartGame()">Restart Game</button>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+let lanes, currentLane, carY, score, speed, obstacles, gamePaused, gameOver;
+
+function initGame(){
+    lanes = [canvas.width/4, canvas.width/2, 3*canvas.width/4];
+    currentLane = 1;
+    carY = canvas.height - 150;
+    score = 0;
+    speed = 4;
+    obstacles = [];
+    gamePaused = false;
+    gameOver = false;
+    updateScoreBoard();
+}
+
+const quizData = [
+{ q: "What transports water in plants?", options: ["Xylem","Phloem","Stomata","Root hair"], ans: 0 },
+{ q: "Which blood vessel carries blood away from heart?", options: ["Vein","Artery","Capillary","Nerve"], ans: 1 },
+{ q: "Which tissue transports food in plants?", options: ["Xylem","Phloem","Cambium","Cortex"], ans: 1 },
+{ q: "Red blood cells carry?", options: ["Oxygen","Carbon dioxide only","Water","Food"], ans: 0 }
+];
+
+function drawRoad() {
+    ctx.fillStyle = "#555";
+    ctx.fillRect(canvas.width/6, 0, canvas.width*2/3, canvas.height);
+
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 5;
+    ctx.setLineDash([20, 20]);
+    ctx.beginPath();
+    ctx.moveTo(canvas.width/3, 0);
+    ctx.lineTo(canvas.width/3, canvas.height);
+    ctx.moveTo(canvas.width*2/3, 0);
+    ctx.lineTo(canvas.width*2/3, canvas.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+function drawCar() {
+    ctx.fillStyle = "red";
+    ctx.fillRect(lanes[currentLane]-25, carY, 50, 80);
+}
+
+function createObstacle() {
+    if(!gamePaused && !gameOver){
+        let lane = Math.floor(Math.random()*3);
+        obstacles.push({lane: lane, y: -100, counted: false});
+    }
+}
+
+function drawObstacles() {
+    ctx.fillStyle = "yellow";
+    obstacles.forEach(obs => {
+        ctx.fillRect(lanes[obs.lane]-25, obs.y, 50, 80);
+        obs.y += speed;
+
+        if(!obs.counted && obs.y > carY + 80) {
+            score += 5;
+            obs.counted = true;
+            updateScoreBoard();
+            if(score % 100 === 0) showQuiz();
+        }
+    });
+
+    obstacles = obstacles.filter(obs => obs.y < canvas.height+100);
+}
+
+function checkCollision() {
+    for(let obs of obstacles) {
+        if(obs.lane === currentLane && 
+           obs.y + 80 > carY && 
+           obs.y < carY + 80) {
+            endGame();
+        }
+    }
+}
+
+function updateScoreBoard() {
+    document.getElementById("scoreBoard").innerText = "Score: " + score;
+}
+
+function endGame(){
+    gameOver = true;
+    document.getElementById("finalScore").innerText = "Final Score: " + score;
+    document.getElementById("gameOverBox").style.display = "block";
+}
+
+function restartGame(){
+    document.getElementById("gameOverBox").style.display = "none";
+    initGame();
+}
+
+function showQuiz() {
+    gamePaused = true;
+    let quiz = quizData[Math.floor(Math.random()*quizData.length)];
+    document.getElementById("question").innerText = quiz.q;
+    let optionsDiv = document.getElementById("options");
+    optionsDiv.innerHTML = "";
+    quiz.options.forEach((opt, index) => {
+        let btn = document.createElement("button");
+        btn.innerText = opt;
+        btn.onclick = function() {
+            document.getElementById("quizBox").style.display = "none";
+            if(index === quiz.ans){
+                gamePaused = false;
+            } else {
+                endGame();
+            }
+        };
+        optionsDiv.appendChild(btn);
+    });
+    document.getElementById("quizBox").style.display = "block";
+}
+
+document.addEventListener("keydown", e => {
+    if(!gameOver){
+        if(e.key === "ArrowLeft" && currentLane > 0) currentLane--;
+        if(e.key === "ArrowRight" && currentLane < 2) currentLane++;
+    }
+});
+
+function gameLoop() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    drawRoad();
+    drawCar();
+    if(!gamePaused && !gameOver){
+        drawObstacles();
+        checkCollision();
+    }
+    requestAnimationFrame(gameLoop);
+}
+
+initGame();          // Auto starts immediately
+setInterval(createObstacle, 1800);
+gameLoop();          // Starts animation immediately
+
+</script>
+
+</body>
+</html>
